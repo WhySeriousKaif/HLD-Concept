@@ -1,0 +1,34 @@
+sequenceDiagram
+    participant U as User
+    participant GW as API Gateway
+    participant SS as Submission Service
+    participant K as Kafka
+    participant EW as Execution Worker
+    participant D as Docker Container
+    participant RS as Result Service
+    participant SQL as SQL Database
+    participant R as Redis
+
+    U->>GW: POST /problems/:id/submit (code, language)
+    GW->>SS: forward request (JWT verified)
+    SS->>SQL: insert Submission (status=Pending)
+    SS-->>U: 202 Accepted (submissionId)
+    SS->>K: publish SubmissionCreated event
+
+    Note over K,EW: async — worker picks up when free
+    K->>EW: consume event
+    EW->>D: create container, copy code
+    D->>D: compile
+    D->>D: run hidden test cases
+    D-->>EW: stdout, exit code, time, memory
+    EW->>RS: send verdict (Accepted/WA/TLE/MLE/RE)
+    RS->>SQL: update Submission (status, runtime, memory)
+    RS->>R: ZADD leaderboard (if Accepted + contest)
+    EW->>D: destroy container
+
+    loop poll every ~2-5s
+        U->>GW: GET /check/:id
+        GW->>SS: forward
+        SS->>SQL: read status
+        SS-->>U: Submission (status)
+    end

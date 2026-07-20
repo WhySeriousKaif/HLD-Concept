@@ -1,0 +1,23 @@
+stateDiagram-v2
+    [*] --> Pending: Submission created
+    Pending --> Running: Execution Worker picks up
+
+    Running --> CompilationError: compile fails
+    Running --> RuntimeError: crash / exception
+    Running --> TimeLimitExceeded: exceeds time limit
+    Running --> MemoryLimitExceeded: exceeds memory limit
+    Running --> WrongAnswer: output mismatch (all tests ran)
+    Running --> Accepted: all hidden tests pass
+
+    CompilationError --> [*]
+    RuntimeError --> [*]
+    TimeLimitExceeded --> [*]
+    MemoryLimitExceeded --> [*]
+    WrongAnswer --> [*]
+    Accepted --> [*]
+
+    note right of CompilationError
+        Terminal states — no
+        test cases run after
+        compile failure
+    end note

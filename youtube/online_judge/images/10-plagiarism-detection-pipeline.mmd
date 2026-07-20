@@ -1,0 +1,10 @@
+flowchart LR
+    A["Submitted code<br/>(Kaif, Rahul)"] --> B["Parse to AST<br/>(Abstract Syntax Tree)<br/>— ignores variable renames"]
+    B --> C["Compare AST against<br/>other contest submissions<br/>(e.g. MOSS-style)"]
+    C --> D["Similarity Score<br/>e.g. 98%"]
+    D --> E{"Score above<br/>threshold?"}
+    E -->|Yes| F["Flag for manual review"]
+    E -->|No| G["No action"]
+
+    classDef flag fill:#fce8e6,stroke:#d93025,color:#7f0000;
+    class F flag;

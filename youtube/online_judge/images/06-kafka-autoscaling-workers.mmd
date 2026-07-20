@@ -1,0 +1,29 @@
+flowchart TB
+    subgraph TOPIC["Kafka Topic: submissions (partitioned)"]
+        P0["Partition 0"]
+        P1["Partition 1"]
+        P2["Partition 2"]
+        Pn["Partition N"]
+    end
+
+    SS["Submission Service<br/>(producer)"] --> TOPIC
+
+    subgraph POOL["Execution Worker Pool — consumer group"]
+        W1["Worker 1"]
+        W2["Worker 2"]
+        Wd["... "]
+        Wn["Worker N"]
+    end
+
+    P0 --> W1
+    P1 --> W2
+    P2 --> Wd
+    Pn --> Wn
+
+    AS["Autoscaler<br/>watches consumer lag / queue depth"] -.->|scale 10 to 500| POOL
+
+    TIMELINE["Contest starts: lag spikes<br/>→ autoscaler adds workers<br/>Contest ends: lag drains<br/>→ autoscaler removes workers"]
+    AS -.-> TIMELINE
+
+    classDef k fill:#fff3e0,stroke:#f57c00,color:#e65100;
+    class TOPIC,P0,P1,P2,Pn k;

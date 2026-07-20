@@ -372,11 +372,55 @@ Rough math: ~1% create content (Pareto) → ~3M creators × 4 posts ≈ **12M po
 
 ### Storage estimate — 100M posts/day, 280 char max (Select ALL)
 
-**Answer:**
-- ✅ **Add space for post_id, author_id, timestamps, metadata**
-- ✅ **Row size ~500 bytes to 1 KB is reasonable**
+**Correct answers:**
+- ✅ **Add space for post_id, author_id, profile_id, timestamps, and small metadata**
+- ✅ **A row-size estimate of 500 bytes to 1 KB is reasonable**
 
-**Why not:** Exactly 280 bytes only. 5–10 MB or 100 MB per text post — absurd for text-only.
+---
+
+#### ❌ Option 1: Use exactly 280 bytes/post because only content matters
+
+**Why wrong:** A DB row includes post_id, author_id, timestamps, visibility, like/reply counts, metadata — not just text.
+
+**🎯 Remember:** Never estimate text size only. Always include **metadata**.
+
+---
+
+#### ✅ Option 2: Add space for post_id, author_id, profile_id, timestamps, and small metadata
+
+**Why correct:** Real row = content + IDs + timestamps + flags + metadata → realistic estimate.
+
+**🎯 Remember:** Storage estimation must account for **metadata and indexes**.
+
+---
+
+#### ❌ Option 3: Row size 5–10 MB is reasonable
+
+**Why wrong:** Question says **no images/videos**. Text posts are tiny. 5 MB is photo-scale — unrealistic.
+
+**🎯 Remember:** Text posts → **hundreds of bytes to ~1 KB**, not MB.
+
+---
+
+#### ✅ Option 4: Row size 500 bytes to 1 KB is reasonable
+
+**Why correct:** ~280 bytes content + ~150–500 bytes metadata ≈ 500 B–1 KB. Standard HLD interview assumption.
+
+**🎯 Remember:** Simple text record → **500 B–1 KB per row**.
+
+---
+
+#### ❌ Option 5: Row size 100 MB per post is reasonable
+
+**Why wrong:** 100 MB is video-scale. Sanity check: text → bytes/KB, image → MB, video → 100 MB+.
+
+**🎯 Remember:** Always sanity-check unit scale.
+
+---
+
+#### 📌 Storage Estimation Rules
+
+Include: content + IDs + timestamps + metadata + index overhead. Typical: text **500 B–1 KB**, image **1–5 MB**, video **100 MB+**.
 
 ---
 
@@ -442,69 +486,646 @@ Rough math: ~1% create content (Pareto) → ~3M creators × 4 posts ≈ **12M po
 
 ### Consistent hashing for prefix keys (Select ALL)
 
-**Answer:**
+**Correct answers:**
 - ✅ **Consistent hashing decides which cache node owns a prefix key**
-- ✅ **Virtual nodes reduce load imbalance**
-- ✅ **Sharding key is the prefix / search term — single-node lookup, no read fan-out**
+- ✅ **Virtual nodes can reduce load imbalance between cache nodes**
 
-**Why not:** Guarantees equal requests — false. Unlike trie, all prefixes on different shards must fan out — that's trie sharding problem, not Redis prefix-key design.
+---
+
+#### ✅ Option 1: "Consistent hashing decides which cache node owns a prefix key."
+
+**Why correct:** In a distributed cache, every **prefix** (`w`, `wh`, `why`) is hashed with consistent hashing → lands on one cache node (e.g. `hash("why")` → Cache Node 3). Consistent hashing decides **which node stores that prefix**.
+
+**🎯 Remember:** Consistent hashing maps a key (cache key / prefix / user ID) to a node while **minimizing data movement** when nodes are added or removed.
+
+---
+
+#### ✅ Option 4: "Virtual nodes can reduce load imbalance between cache nodes."
+
+**Why correct:** Without virtual nodes, one physical server may own a **huge arc** of the ring and get disproportionate traffic. Virtual nodes (A1, A2, A3 on the ring for Server A) spread ranges more evenly across all servers.
+
+**🎯 Remember:** Virtual nodes improve **approximate** load balancing in consistent hashing — not perfect, but much better than one point per server.
+
+---
+
+#### ❌ Option 2: "Consistent hashing guarantees that each cache node gets exactly the same number of requests."
+
+**Why wrong:** Consistent hashing distributes keys **approximately evenly**, not exactly. **Hot keys** break balance — e.g. `"iphone"` gets 10M requests while `"banana"` gets 10, even on different nodes; one node still gets crushed.
+
+**🎯 Remember:** Consistent hashing ≠ perfect load balancing. It gives **approximate balance**, not exact balance.
+
+---
+
+#### ❌ Option 3: "Unlike a trie, consistent hashing stores related prefixes such as why, why i, and why is on different shards, so every suggestion request must fan out to all shards."
+
+**Why wrong:** The fatal word is **must** fan out to **all shards**. In a properly designed typeahead system, you hash the **prefix** the user typed (e.g. `"why"`) → one node. Suggestions for `"why"` live under that prefix key; the read goes to **one shard**, not every shard. Fan-out to all shards is a **bad sharding design**, not the intended Redis + consistent hashing design.
+
+**🎯 Remember:** Good sharding **avoids fan-out**. Fan-out = one user request becomes many shard queries — expensive.
+
+---
+
+#### ❌ Option 5: "The sharding key is the full search_term, not the prefix, hence the read request does not fan out."
+
+**Why wrong:** Typeahead users type **prefixes**, not complete terms. User types `"ap"` → return `apple`, `application`, `apply`. Cache is organized by **prefix** (`"ap"`), not by final search term (`"apple"`). Sharding on full search term splits related suggestions across shards and makes prefix lookup hard.
+
+**🎯 Remember:** Typeahead indexes and shards by **prefix**, because users search using prefixes as they type.
+
+---
+
+#### 📌 30-Second Revision
+
+| Topic | One line |
+|-------|----------|
+| Consistent hashing | Maps keys to nodes; minimal remapping on scale-out |
+| Load balance | Approximate only — hot keys still hurt |
+| Virtual nodes | Spread ring ranges; reduce imbalance |
+| Typeahead | Prefix is the shard/cache key |
+| Fan-out | Querying many shards for one read — avoid on read path |
 
 ---
 
 ### Batch writes (Select ALL)
 
-**Answer:**
-- ✅ **Updating SQL count is simpler than updating every prefix in cache**
-- ✅ **Update cache only after count crosses threshold (e.g. factor of 1000)**
-- ✅ **Large count jump may require repositioning in top-10 for all prefixes of that term**
+**Correct answers:**
+- ✅ **Updating the SQL count for a search term is simpler than updating the key-value based typeahead cache**
+- ✅ **Updating the cache only after the count crosses a factor of 1000 is a good solution**
+- ✅ **If a search term's count increases significantly, we may need to reconsider its position in the Top 10 list for all prefixes**
 
-**Why not:** Must update every prefix immediately — that's the naive approach batching avoids. SQL auto-updates cache — false.
+**Core idea:** SQL stores latest search counts (source of truth). Typeahead cache stores **Top-K per prefix**. Updating every prefix on every search is too expensive → **batch / threshold-based cache updates**.
+
+---
+
+#### ✅ Option 1: "Updating the SQL count for a search term is simpler than updating the key-value based typeahead cache."
+
+**Why correct:** Search `"why is the sky blue"` → SQL: one `UPDATE` on one row. Cache: must check if term should enter Top 10 for **every prefix** on the path (`w`, `wh`, `why`, `why i`, `why is`, …). Each prefix has its own Top 10 list → cache updates are far more expensive.
+
+**🎯 Remember:** SQL updates **one record**. Typeahead cache may touch **many prefix lists**.
+
+---
+
+#### ❌ Option 2: "If 'why is the sky blue' is searched once, we must immediately update the cache for every prefix."
+
+**Why wrong:** At 100M+ searches/day, immediate per-prefix cache rewrite on every search = huge write overhead. Instead: **update SQL immediately** (or via queue), **refresh cache periodically** or when count crosses a **significant threshold**.
+
+**🎯 Remember:** Don't update cache on every event. Use **batch** or **threshold-based** updates.
+
+---
+
+#### ✅ Option 3: "Updating the cache only after the count crosses a factor of 1000 is a good solution."
+
+**Why correct:** `iphone` count 1000 → 1001: Top 10 ranking likely unchanged. Refreshing cache is wasteful. Wait until count jumps meaningfully (1000 → 2000 → 5000) when ranking may actually change. This is **threshold-based update**.
+
+**🎯 Remember:** Refresh cache when ranking is **likely** to change, not after every search.
+
+---
+
+#### ❌ Option 4: "Since SQL has the latest count, the typeahead cache will automatically return updated Top 10 results."
+
+**Why wrong:** SQL and cache are **separate systems**. SQL may show `iphone = 2000` while cache still has `iphone = 1200`. Nothing auto-syncs. A **batch job / background worker** must explicitly refresh cache.
+
+**🎯 Remember:** Cache does **not** auto-update when DB changes. **DB = latest truth. Cache = fast copy (may be stale).**
+
+---
+
+#### ✅ Option 5: "If a search term's count increases significantly, we may need to reconsider its position in the Top 10 list for all prefixes."
+
+**Why correct:** `apple` at 100 → suddenly 1M after Apple WWDC → must refresh Top 10 for prefixes `a`, `ap`, `app`, `appl`, `apple` where ranking may shift.
+
+**🎯 Remember:** Big popularity jump → recalculate Top-K for **all affected prefixes**.
+
+---
+
+#### 📌 30-Second Revision
+
+| Rule | Detail |
+|------|--------|
+| Why batch? | One search affects many prefix keys |
+| SQL role | Source of truth for counts |
+| Cache role | Fast Top-K per prefix (eventually consistent) |
+| Auto-sync? | ❌ No — background refresh required |
 
 ---
 
 ### Trending searches (Select ALL)
 
-**Answer:**
-- ✅ `score = allTimeCount + recentWindowCount × weight`
-- ✅ **Exponentially decayed counts (EMA)**
-- ✅ **Time buckets: 5 min, 1 hour, 24 hours**
+**Correct answers:**
+- ✅ **`score = allTimeCount + recentWindowCount × weight`**
+- ✅ **Use exponentially decayed counts so recent searches matter more but fade over time**
+- ✅ **Maintain counts in time buckets such as last 5 minutes, 1 hour, and 24 hours**
 
-**Why not:** `allTimeCount` only — not trending. Permanent ×100 forever — distorts ranking permanently.
+**Core idea:** Trending ≠ all-time popularity. Recent searches must weigh more than old ones.
+
+---
+
+#### ❌ Option 1: `score = allTimeCount only`
+
+**Why wrong:** ChatGPT with 10M searches last year always beats ICC Final with 2M searches today. All-time count measures **popularity**, not **trending**.
+
+**🎯 Remember:** All-time count alone never detects what is hot **right now**.
+
+---
+
+#### ✅ Option 2: `score = allTimeCount + recentWindowCount × weight`
+
+**Why correct:** Combines long-term popularity + recent spike. Sudden today-popularity boosts ranking via weighted recent window.
+
+**🎯 Remember:** Weighted score balances **history** and **recent trends**.
+
+---
+
+#### ✅ Option 3: Exponentially decayed counts (EMA / decay)
+
+**Why correct:** Recent events count more; old events fade (yesterday 100 → week later 70 → month later 20). Used in Google Trends, YouTube, Reddit Hot. No permanent boost.
+
+**🎯 Remember:** Exponential decay reduces importance of old events **automatically**.
+
+---
+
+#### ❌ Option 4: Permanently multiply score by 100 once it trends for one minute
+
+**Why wrong:** Trending is **temporary**. World Cup trends today, dead next week. Permanent ×100 keeps it on top forever — wrong.
+
+**🎯 Remember:** Trending scores should rise **temporarily**, not permanently.
+
+---
+
+#### ✅ Option 5: Time buckets (5 min, 1 hour, 24 hours, all-time)
+
+**Why correct:** Multiple windows answer different questions: trending now vs today vs always popular. Common production design.
+
+**🎯 Remember:** Time buckets are standard for trending systems.
+
+---
+
+#### 📌 30-Second Revision
+
+Trending systems use: **recent windows**, **weighted scores**, **exponential decay**, **time buckets**. Never `allTimeCount` alone.
 
 ---
 
 ### Banking sharding (Select ALL)
 
-**Answer:**
-- ✅ **`user_id` is a good sharding key**
-- ✅ **Transfer between two users may touch two shards**
-- ✅ **`transaction_id` is bad sharding key** (generated after request, not in most lookups)
+**Correct answers:**
+- ✅ **`user_id` is a good sharding key for many user-centric banking queries**
+- ✅ **A transaction between two users may need to touch two shards**
+- ✅ **`transaction_id` is usually a bad sharding key because it is generated after the request**
+
+**Core idea:** Sharding key must match **query pattern**, be **stable**, and be **known before routing**.
+
+---
+
+#### ✅ Option 1: `user_id` is a good sharding key
+
+**Why correct:** Dominant queries: my balance, my accounts, my transaction history — all keyed by `user_id`. `user_id = 101` → Shard 3 → balance, accounts, transactions colocated on one shard.
+
+**🎯 Remember:** Good sharding key matches your **most common query pattern**.
+
+---
+
+#### ❌ Option 2: Sharding by city helps with edge computing
+
+**Why wrong:** Banking queries are user-based, not city-based. "Show Kaif's balance" — city irrelevant. Users relocate.
+
+**🎯 Remember:** Never shard on a field **unrelated to access pattern**.
+
+---
+
+#### ❌ Option 3: Sharding by account balance
+
+**Why wrong:** Sharding key must be **stable**. Balance changes every transaction (₹1000 → ₹950 → ₹5000). Record would migrate shards constantly — very expensive.
+
+**🎯 Remember:** Sharding keys must be **stable**, not frequently changing.
+
+---
+
+#### ✅ Option 4: Transaction between two users may touch two shards
+
+**Why correct:** User A on Shard 1, User B on Shard 5 → transfer A→B updates **both shards**. This is a **distributed transaction** — harder than single-shard ACID.
+
+**🎯 Remember:** Cross-shard transactions are **more complex** than single-shard.
+
+---
+
+#### ✅ Option 5: `transaction_id` is bad sharding key
+
+**Why correct:** On "Transfer Money" request you know sender/receiver IDs but `transaction_id` is generated **during** processing — not available for initial routing.
+
+**🎯 Remember:** Sharding key must be known **before** routing the request.
+
+---
+
+#### 📌 Good Sharding Key Checklist
+
+Stable · Known before routing · Matches query pattern · Evenly distributed (high cardinality)
 
 ---
 
 ### SQL update internals (Select ALL)
 
-**Answer:**
-- ✅ **Find the row/page**
-- ✅ **Check schema constraints**
-- ✅ **Modify page in memory (buffer pool)**
+**Correct answers:**
+- ✅ **The database finds the row/page**
+- ✅ **The database checks schema constraints**
+- ✅ **The database may modify a page in memory**
 
-**Why not:** Always overwrite disk immediately — WAL and buffer pool defer disk writes.
+---
+
+#### ✅ Option 1: Database finds the row/page
+
+**Why correct:** Before update, DB locates record via primary key, index, or (worst case) table scan.
+
+**🎯 Remember:** Locate row first, then update.
+
+---
+
+#### ❌ Option 2: Database always directly overwrites exact bytes on disk immediately
+
+**Why wrong:** Modern DBs use **buffer pool** (in-memory page) + **WAL** (write-ahead log). Disk flush happens **later** — not synchronous byte overwrite.
+
+**🎯 Remember:** DB uses **WAL + buffer pool**, not immediate disk writes.
+
+---
+
+#### ✅ Option 3: Database checks schema constraints
+
+**Why correct:** Validates PK, FK, NOT NULL, CHECK, UNIQUE before commit. `Age = -10` rejected by CHECK.
+
+**🎯 Remember:** Constraints validated **before** commit.
+
+---
+
+#### ✅ Option 4: Database may modify a page in memory
+
+**Why correct:** Page loaded into RAM (buffer pool), modified there, flushed to disk later.
+
+**🎯 Remember:** Updates happen **in memory first**, disk later.
+
+---
+
+#### 📌 SQL UPDATE Flow
+
+```text
+Find Row → Check Constraints → Modify Buffer Pool Page → Write WAL → Flush to Disk Later
+```
 
 ---
 
 ### E-commerce outgrows single DB (Select ALL)
 
-**Answer:**
-- ✅ **Sharding partitions data horizontally**
-- ✅ **Sharding increases read/write throughput**
-- ✅ **Routing logic needed to find correct shard**
+**Correct answers:**
+- ✅ **Sharding is suitable because it partitions data horizontally across servers**
+- ✅ **Sharding can increase both read and write throughput**
+- ✅ **Sharding requires routing logic to know which server contains which data**
 
-**Why not:** Replication alone fixes storage capacity — it copies same data, doesn't split it. Sharding prevents data loss — replication does.
+---
+
+#### ✅ Option 1: Sharding partitions data horizontally
+
+**Why correct:** One DB with 100M records → split into Shard 1, 2, 3 each holding a subset. **Horizontal partitioning**.
+
+**🎯 Remember:** Sharding = horizontal partitioning across servers.
+
+---
+
+#### ❌ Option 2: Replication alone solves storage capacity
+
+**Why wrong:** Replication **copies** same data (100 GB → replica also 100 GB). Storage does not shrink; it grows. Replication helps **read scaling / availability**, not splitting storage.
+
+**🎯 Remember:** **Replication copies. Sharding splits.**
+
+---
+
+#### ✅ Option 3: Sharding increases read and write throughput
+
+**Why correct:** Multiple DBs handle reads and writes in parallel vs one bottleneck machine.
+
+**🎯 Remember:** Sharding scales **both** read and write throughput (when workload is partitionable).
+
+---
+
+#### ✅ Option 4: Sharding requires routing logic
+
+**Why correct:** App must know `User 101` → `hash(userId)` → Shard 4. Without routing, requests go to wrong server.
+
+**🎯 Remember:** Every sharded system needs a **routing mechanism**.
+
+---
+
+#### ❌ Option 5: Sharding prevents data loss
+
+**Why wrong:** Sharding only distributes data. If a shard crashes without replicas/backups, data is lost. **Replication, WAL, backups** handle durability — not sharding alone.
+
+**🎯 Remember:** **Sharding = scale. Replication = availability. Backups = recovery.**
+
+---
+
+#### 📌 Sharding vs Replication
+
+| | Sharding | Replication |
+|---|---|---|
+| Data | Splits across shards | Copies same data |
+| Solves | Storage limits, write/read scale | Read scale, availability |
+| Routing | Required | Not needed for same dataset |
+| Data loss | Shard failure can lose data | Replicas reduce loss risk |
 
 ---
 
 ## Section G — Section-1 Quick Questions
+
+### LSM Trees — Why good for writes? (Select ONE)
+
+**Correct answer:** ✅ **They convert many random writes into sequential writes**
+
+---
+
+#### ❌ Option 1: Avoid all disk writes by writing in MemTable
+
+**Why wrong:** MemTable is temporary. When full, it flushes to disk as **SSTable**. Disk writes still happen — just **sequential**, not eliminated.
+
+**🎯 Remember:** MemTable reduces **random** disk writes, not disk writes entirely.
+
+---
+
+#### ✅ Option 2: Convert random writes into sequential writes
+
+**Why correct:** Write path: `WAL → MemTable → SSTable (sequential append)`. Sequential disk I/O is much faster than random I/O.
+
+**🎯 Remember:** **LSM Tree = Sequential Writes = High Write Throughput**
+
+---
+
+#### ❌ Option 3: Sampling to avoid 80% of writes
+
+**Why wrong:** LSM never skips writes. Every write is stored.
+
+**🎯 Remember:** LSM **optimizes** writes; it doesn't ignore them.
+
+---
+
+#### ❌ Option 4: Do not use indexes
+
+**Why wrong:** LSM uses **sparse index** and **Bloom filter** — different from B+ tree indexes, but indexes exist.
+
+**🎯 Remember:** LSM uses indexes — just not B+ trees on every write.
+
+---
+
+#### ❌ Option 5: Use B+ Trees
+
+**Why wrong:** Different engines. InnoDB/MySQL → B+ Tree. Cassandra/RocksDB → LSM Tree.
+
+**🎯 Remember:** **B+ Tree ≠ LSM Tree**
+
+---
+
+#### 📌 Viva Revision
+
+> LSM Trees optimize **write-heavy workloads** by converting random writes into sequential writes.
+
+---
+
+### Compaction — Purpose (Select ONE)
+
+**Correct answer:** ✅ **Remove overwritten/deleted values and merge sorted files**
+
+---
+
+#### ❌ Option 1: Replicate data across regions
+
+**Why wrong:** Replication copies data. Compaction cleans/merges data. Different concepts.
+
+---
+
+#### ✅ Option 2: Remove overwritten/deleted values and merge sorted files
+
+**Why correct:** `A=10 → A=20 → Delete A` — after compaction only latest valid state remains. Multiple SSTables merged; old versions and tombstones removed.
+
+**🎯 Remember:** **Compaction = Merge SSTables + Remove old versions + Remove tombstones**
+
+---
+
+#### ❌ Option 3: Convert NoSQL into SQL
+
+**Why wrong:** Unrelated.
+
+#### ❌ Option 4: Disable range queries
+
+**Why wrong:** Compaction **improves** read efficiency; doesn't disable queries.
+
+#### ❌ Option 5: Partition data into shards
+
+**Why wrong:** That's **sharding**, not compaction.
+
+---
+
+#### 📌 Viva Revision
+
+> Compaction keeps LSM efficient by merging files and removing obsolete data.
+
+---
+
+### CDN showing old images after menu update (Select ONE)
+
+**Correct answer:** ✅ **Use versioned image URLs**
+
+---
+
+#### ❌ Option 1: Remove CDN
+
+**Why wrong:** CDN fixed slow loading. Problem is **cache invalidation**, not CDN itself.
+
+---
+
+#### ✅ Option 2: Versioned image URLs
+
+**Why correct:** `image.jpg` → `image_v2.jpg`. CDN treats it as a new file; users get latest immediately. Update DB reference to new URL.
+
+**🎯 Remember:** **CDN stale content → Versioned URLs / cache busting**
+
+---
+
+#### ❌ Option 3: Reduce replication lag
+
+**Why wrong:** Issue is **CDN edge cache**, not DB replica lag.
+
+#### ❌ Option 4: Use gRPC
+
+**Why wrong:** Protocol unrelated to cached static images.
+
+#### ❌ Option 5: Disable image updates
+
+**Why wrong:** Not a real solution.
+
+---
+
+### Internal microservice communication — high volume structured data (Select ONE)
+
+**Correct answer:** ✅ **gRPC + Protocol Buffers**
+
+---
+
+#### ❌ Option 1: JSON over REST only
+
+**Why wrong:** JSON larger, slower serialization, no strict schema at scale.
+
+---
+
+#### ✅ Option 3: gRPC + Protocol Buffers
+
+**Why correct:** Binary serialization, fast, strong schema, auto-generated client/server stubs. Ideal for **internal** service-to-service calls.
+
+**🎯 Remember:** **Internal microservices → gRPC + Protobuf. External/public APIs → REST/JSON.**
+
+---
+
+#### ❌ Option 2: CDN with signed URLs
+
+**Why wrong:** CDN delivers static content to users — not service-to-service RPC.
+
+#### ❌ Option 4: Kafka for every request
+
+**Why wrong:** Kafka is **async** event streaming. Request-response needs sync RPC.
+
+#### ❌ Option 5: SQL stored procedures
+
+**Why wrong:** Microservices communicate via **APIs**, not shared DB procedures.
+
+---
+
+#### 📌 Viva Revision
+
+| Internal services | External clients |
+|---|---|
+| gRPC + Protobuf | REST + JSON |
+
+---
+
+### Quorum X=5, W=3, R=3 — Why useful? (Select ONE)
+
+**Correct answer:** ✅ **Quorum-based consistency** (R + W > N)
+
+---
+
+#### ❌ Option 1: Every read served by leader
+
+**Why wrong:** Reads can come from any replica meeting read quorum — not leader-only.
+
+---
+
+#### ✅ Option 2: Quorum-based consistency
+
+**Why correct:** `R + W = 3 + 3 = 6 > 5 = N`. Read quorum always overlaps write quorum → at least one replica in read set has latest write.
+
+**🎯 Remember:** **Quorum rule: R + W > N** → strong/immediate consistency possible without waiting for all N replicas.
+
+---
+
+#### ❌ Option 3: Guarantees high availability
+
+**Why wrong:** Availability depends on failure count and design — quorum enables consistency, not availability alone.
+
+#### ❌ Option 4: Synchronous replication to all 5 nodes
+
+**Why wrong:** Only **3** ACKs needed (W=3), not all 5.
+
+#### ❌ Option 5: Keeps only 3 copies
+
+**Why wrong:** Still **5 replicas** (N=5). W and R are quorum thresholds, not replica count.
+
+---
+
+#### 📌 Viva Revision
+
+> **N=5, W=3, R=3** → overlap quorum → read sees recent write. Tolerates up to **2** replica failures (3 still alive).
+
+---
+
+### Cache race condition — stale data sequence (Select ONE)
+
+**Sequence:** A reads old DB → B updates DB → B deletes cache → A writes old data into cache → stale served.
+
+**Correct answer:** ✅ **Race condition**
+
+---
+
+#### ❌ Option 1: TTL too long
+
+**Why wrong:** Ordering of concurrent requests causes staleness — not TTL duration.
+
+#### ❌ Option 2: Consistent hashing issue
+
+**Why wrong:** Hashing routes keys; doesn't cause this interleaving.
+
+#### ❌ Option 3: Replication lag
+
+**Why wrong:** Stale value came from Request A's old DB read — not replica lag.
+
+---
+
+#### ✅ Option 4: Race condition
+
+**Why correct:** Two concurrent requests interleave in wrong order. Correct operations, bad timing.
+
+**🎯 Remember:** **Race condition = correct ops in wrong order**
+
+---
+
+#### ❌ Option 5: Lack of idempotency
+
+**Why wrong:** Idempotency handles **retries** of same request — not concurrent A vs B requests.
+
+---
+
+#### 📌 Cache-Aside Race Pattern
+
+```text
+Read old DB → DB updated by B → Cache deleted → Old data written back to cache
+```
+
+Fixes: distributed lock, version/timestamp check before cache write, or write-through.
+
+---
+
+### Foreign keys with different sharding keys (Select ONE)
+
+**Correct answer:** ✅ **One shard cannot easily enforce global referential integrity**
+
+---
+
+#### ❌ Option 1: Sharding removes constraints
+
+**Why wrong:** Constraints still exist — harder to enforce globally.
+
+#### ❌ Option 2: IDs become non-unique
+
+**Why wrong:** IDs remain unique within system.
+
+#### ❌ Option 3: Sharded tables cannot have indexes
+
+**Why wrong:** Each shard can have local indexes.
+
+---
+
+#### ✅ Option 4: One shard cannot enforce global referential integrity
+
+**Why correct:** Student on Shard 1, Course on Shard 5 — Shard 1 cannot cheaply verify course exists on Shard 5 during enrollment insert.
+
+**🎯 Remember:** **FK + sharding = hard** — referenced row may live on another shard.
+
+---
+
+#### ❌ Option 5: Requires distributed transaction (2PC)
+
+**Why wrong (subtle):** 2PC can coordinate writes, but the **fundamental quiz answer** is lack of **global knowledge on one shard** to enforce referential integrity efficiently. Option 4 states the root problem.
+
+---
+
+#### 📌 Viva Revision
+
+> Foreign keys across shards need application-level checks, denormalization, or colocation — not naive per-shard FK enforcement.
+
+---
+
+### Quick Reference Table
 
 | Question | Answer |
 |----------|--------|
@@ -515,7 +1136,7 @@ Rough math: ~1% create content (Pareto) → ~3M creators × 4 posts ≈ **12M po
 | CDN stale menu images fix | **Versioned image URLs; update DB reference** |
 | Double wallet deduction on retry | **Idempotency** |
 | Microservices high-volume structured data | **gRPC + Protocol Buffers** |
-| X=5, W=3, R=3 useful because | **Quorum-based consistency** |
+| X=5, W=3, R=3 useful because | **Quorum-based consistency (R + W > N)** |
 | Stale cache race (read old → write cache with old) | **Race condition** |
 | Redis keys gone before TTL at memory limit | **Evicted by eviction policy (e.g. LRU)** |
 | Mod hash % N, add node, hit rate collapses | **Most keys remapped due to modulo hashing** |
@@ -786,10 +1407,14 @@ Replica: Cache tier replicated → leads to CAP discussion
 ```text
 Scale:   ~2M typeahead RPS, 300+ TB over years
 Store:   prefix → top 10 in Redis cluster
-Shard:   consistent hashing on full prefix
-Writes:  BATCH (every N sec or count threshold 1000)
+Shard:   consistent hashing on PREFIX (typed so far — NOT full search term)
+Read:    hash(prefix) → ONE node — no fan-out to all shards
+Balance: virtual nodes reduce imbalance; hot prefixes still possible
+SQL:     source of truth for counts (1 row UPDATE per search)
+Cache:   Top-K per prefix — does NOT auto-sync with SQL
+Writes:  BATCH + threshold (e.g. count ×1000); refresh affected prefixes on big jumps
+Trend:   weighted score / EMA decay / time buckets — NOT allTimeCount only
 Trie:    Natural idea but write explosion + hot prefixes if sharded by letter
-Trend:   EMA / time buckets / recent weight
 ```
 
 ## IRCTC

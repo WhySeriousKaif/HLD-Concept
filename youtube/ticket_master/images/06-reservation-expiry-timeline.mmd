@@ -1,0 +1,13 @@
+gantt
+    title Reservation started 12:01, should expire 12:11
+    dateFormat HH:mm
+    axisFormat %H:%M
+
+    section Cron Job (runs every 10 min)
+    Reservation correctly held         :active, c1, 12:01, 12:11
+    Seat wrongly still blocked (delta) :crit, c2, 12:11, 12:20
+    Cron finally runs, frees seat      :milestone, c3, 12:20, 0m
+
+    section Redis TTL
+    Reservation held for exactly 10 min :active, r1, 12:01, 12:11
+    TTL expires, seat freed automatically :milestone, r2, 12:11, 0m

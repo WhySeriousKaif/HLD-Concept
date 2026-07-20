@@ -35,6 +35,17 @@ Caching is almost never the first answer. It is one of the last steps, justified
 | [15-generic-hld-architecture-template.md](./15-generic-hld-architecture-template.md) | All | **Master diagram** — all boxes (CDN, DNS, LB, cache, queue, workers, DB, external APIs), CRUD API templates, request/response JSON, read vs write flows |
 | [HLD-QUIZ-COMPLETE-GUIDE.md](./HLD-QUIZ-COMPLETE-GUIDE.md) | All | **Quiz answers + concepts** — every HLD101 quiz question with correct options, explanations, and interview cheat sheets |
 
+### YouTube / Viva Handbooks (`youtube/`)
+
+Long-form viva scripts — speak 10–15 minutes without notes. Same build-block-by-block style as course case studies.
+
+| File | Case Study |
+|------|------------|
+| [youtube/online_judge/01_introduction_HLD.md](./youtube/online_judge/01_introduction_HLD.md) | System design crash course — client to production architecture |
+| [youtube/online_judge/02_online_judge_HLD.md](./youtube/online_judge/02_online_judge_HLD.md) | Online Judge — **complete handbook** (PART 0: Hello Interview flow + PART 1–5: viva depth) |
+| [youtube/online_judge/03_online_judge_hellointerview_HLD.md](./youtube/online_judge/03_online_judge_hellointerview_HLD.md) | *(redirect)* — content merged into `02`; quick index only |
+| [youtube/ticket_master/readme.md](./youtube/ticket_master/readme.md) | **TicketMaster / ticket booking** — 4-part viva series (requirements → Redis → Elasticsearch) |
+
 ---
 
 ## The Universal HLD Interview Template

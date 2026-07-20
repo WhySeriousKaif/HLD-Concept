@@ -75,6 +75,12 @@ Show arithmetic on whiteboard. Round aggressively.
 
 If numbers justify distributed design, say so: "Single node cannot handle 2M RPS reads even if storage fits."
 
+**Storage estimation rules (quiz pattern):**
+- Always include: content + IDs + timestamps + metadata + index overhead.
+- Text-only social post (no media): **500 B–1 KB per row** (not 280 bytes content-only; not MB).
+- Image: **1–5 MB**. Video: **100 MB+**.
+- Sanity-check units before multiplying by posts/day × years.
+
 ---
 
 ## Stage 5 — Data Model + Sharding Key (5 minutes)

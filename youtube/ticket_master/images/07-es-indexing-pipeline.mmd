@@ -1,0 +1,13 @@
+flowchart LR
+    C["Create / Update Event"] --> PG[("PostgreSQL<br/>source of truth")]
+    PG -->|same transaction| OB["Outbox table row"]
+    OB --> W["Background sync worker<br/>(or CDC / Debezium)"]
+    W --> IDX["Bulk index into Elasticsearch"]
+    IDX --> ES[("Elasticsearch")]
+    ES --> SS["Search Service reads"]
+
+    NOTE["Eventual consistency: index lag<br/>of seconds is acceptable for search"]
+    ES -.-> NOTE
+
+    classDef store fill:#e8f0fe,stroke:#4285f4,color:#1a237e;
+    class PG,ES store;

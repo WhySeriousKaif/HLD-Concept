@@ -1,0 +1,21 @@
+sequenceDiagram
+    participant U as User
+    participant GW as API Gateway
+    participant SS as Search Service
+    participant R as Redis
+    participant ES as Elasticsearch
+
+    U->>GW: GET /search?keyword=Taylor
+    GW->>SS: forward
+
+    SS->>R: GET cache:search:{query}
+    alt cache hit
+        R-->>SS: cached results
+        SS-->>U: response (fast path)
+    else cache miss
+        R-->>SS: nil
+        SS->>ES: query inverted index
+        ES-->>SS: matching events
+        SS->>R: SET cache:search:{query} EX 30-60s
+        SS-->>U: response
+    end

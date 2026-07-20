@@ -14,6 +14,8 @@ Mod-based sharding (userId % numberOfServers) was fast and stateless but remappe
 
 **CDN (Content Delivery Network)** caches static assets—images, CSS, JS, fonts, videos—on edge servers near users. Instead of fetching from a distant origin, the user hits a nearby CDN node, cutting latency and origin load. A large fraction of global traffic is served through CDNs (Cloudflare, CloudFront, Akamai). When you open Amazon, the HTML may come from origin but hundreds of referenced assets often come from CDN.
 
+**CDN stale content fix (quiz pattern):** Menu/images updated nightly but CDN still serves old files → problem is **cache invalidation**, not CDN itself. **Solution: versioned URLs** (`image.jpg` → `image_v2.jpg`) + update DB reference. CDN treats new URL as new object. ❌ Removing CDN, fixing replication lag, or gRPC does not solve edge cache staleness.
+
 **Server-side caching** includes reverse proxy cache in front of app servers (Nginx, HAProxy): if a response is cached, the proxy returns it without hitting app logic. The most common layer is **application-to-database cache** (Redis, Aerospike): expensive SQL with joins and aggregations is computed once, then stored as key-value results (e.g., userId + contestId → performance summary). **Database internal caching** uses buffer pools: before hitting disk, the DB checks memory for query results or pages, reducing disk I/O.
 
 Separating app servers from DB servers means app servers are stateless; app LBs use round robin while DB LBs use consistent hashing. Both tiers scale independently.
@@ -96,6 +98,21 @@ In interviews and real design, never introduce cache without justification.
 On read, the app checks cache first. Hit → return immediately, no DB. Miss → query DB, return to user, asynchronously populate cache for future reads.
 
 On write, the DB remains source of truth. The app updates DB; cached copies may become stale, which is why invalidation strategy matters. Write path choice (immediate vs batched vs async) follows non-functional requirements.
+
+### Cache-Aside Race Condition (Quiz Pattern)
+
+Concurrent requests can interleave badly:
+
+```text
+A: Read old value from DB
+B: Update DB with new value
+B: Delete/invalidate cache
+A: Write old value into cache  ← stale data cached again
+```
+
+This is a **race condition** — correct operations in wrong order. Not TTL, not consistent hashing, not replication lag, not idempotency (idempotency = retries, not concurrency).
+
+**Mitigations:** version/timestamp check before cache write, distributed lock on cache key, or write-through so cache updates atomically with DB.
 
 ---
 

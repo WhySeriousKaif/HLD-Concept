@@ -1,0 +1,25 @@
+flowchart TB
+    LB["Load Balancer"]
+
+    LB --> B1["Booking Instance 1"]
+    LB --> B2["Booking Instance 2"]
+    LB --> B3["Booking Instance 3"]
+    LB --> B4["Booking Instance 4"]
+    LB --> B5["Booking Instance 5"]
+
+    B1 --> R[("Shared Redis<br/>SET lock:ticket:A10 NX EX 600")]
+    B2 --> R
+    B3 --> R
+    B4 --> R
+    B5 --> R
+
+    RA["Rahul → Instance 1"] -.->|reserves seat A10 first| B1
+    AM["Aman → Instance 5"] -.->|reserves seat A10 second| B5
+
+    B1 -->|SET NX succeeds| R
+    B5 -->|SET NX fails — key exists| R
+
+    classDef win fill:#e6f4ea,stroke:#188038,color:#0d652d;
+    classDef lose fill:#fce8e6,stroke:#d93025,color:#7f0000;
+    class B1 win;
+    class B5 lose;

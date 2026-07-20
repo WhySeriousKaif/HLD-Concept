@@ -6,7 +6,16 @@ The newsfeed design stored the last ~30 days of posts in a cache (~1.5 TB) so fe
 
 Replication and sharding solve different problems. **Sharding** splits data when one machine cannot hold it all. **Replication** copies the same data; it does not increase total capacity but improves read throughput, durability, and geographic proximity. Real systems shard first, then replicate each shard. Google-scale fleets include many replicas whose main job is copies for availability and locality.
 
----
+**Quiz distinction (e-commerce outgrows one DB):**
+| | Sharding | Replication |
+|---|---|---|
+| Data layout | Splits subset per shard | Full copy on each replica |
+| Storage capacity | Solves "too much data for one machine" | Does **not** reduce storage (copies grow total) |
+| Throughput | Scales reads **and** writes across shards | Mainly scales **reads** |
+| Routing | Required (`hash(key) → shard`) | Not needed for routing to data |
+| Data loss on crash | Shard alone can lose data | Replicas/backups reduce risk |
+
+**Sharding does not prevent data loss** — replication, WAL, and backups do.
 
 ## Synchronization and Network Partitions
 
@@ -55,6 +64,13 @@ Banking: balance must match at every ATM and app. Every write waits until **all*
 ## Quorum Replication
 
 With X replicas, configure write quorum W and read quorum R. **Immediate consistency** (read your writes / linearizable reads in the overlap sense) can hold when **R + W > X**: every read set overlaps every write set, so at least one replica in the read has the latest version. Conflicting versions use timestamps (UTC metadata on records).
+
+**Quiz example — N=5, W=3, R=3:**
+- `R + W = 6 > 5` → read quorum overlaps write quorum → **quorum-based strong consistency** possible.
+- Write needs only **3** ACKs (not all 5). Read needs **3** replicas.
+- Tolerates up to **2** replica failures (3 still alive for quorum).
+- If **3+** replicas fail, quorum cannot be met → reads/writes may be denied.
+- ❌ Not "every read from leader only." ❌ Not "only 3 replicas exist" — N=5 total.
 
 Tuning: higher W improves durability and write consistency but slows writes; higher R improves read freshness but slows reads. Read-heavy systems may use smaller W and larger R; write-heavy the opposite. Read and write performance are coupled—you cannot maximize both independently.
 

@@ -72,6 +72,27 @@ Interview answer for "how to choose sharding key": identify dominant read/write 
 
 ---
 
+## Banking — UserId Sharding (Quiz Pattern)
+
+**Good key — `user_id`:** Dominant queries are user-centric: balance, accounts, transaction history. `user_id = 101` → one shard holds balance + accounts + transactions. Matches access pattern.
+
+**Bad key — city:** "Show my balance" does not route by city. Users relocate. Unrelated to query pattern.
+
+**Bad key — account balance:** Balance changes every transaction. Sharding key must be **stable** — a changing key forces constant cross-shard migration.
+
+**Bad key — `transaction_id`:** Generated **during** processing. On "Transfer Money" you know sender/receiver IDs at routing time, not `transaction_id`. Key must be known **before** routing.
+
+**Cross-shard transfers:** User A on Shard 1, User B on Shard 5 → A→B transfer touches **two shards** = **distributed transaction** (2PC, saga, or careful ordering). Harder than single-shard ACID. Accept this trade-off when `user_id` sharding matches 95% of reads.
+
+**Foreign keys across shards (quiz pattern):**
+- Student on Shard 1, Course on Shard 5 → Shard 1 **cannot cheaply enforce** that course exists on Shard 5.
+- ✅ Root problem: **one shard lacks global referential integrity visibility**.
+- ❌ Sharding does not remove constraints or make IDs non-unique.
+- ❌ Each shard can still have local indexes.
+- 2PC can coordinate cross-shard writes but does not replace the fundamental FK enforcement problem — app-level validation or colocate related entities when possible.
+
+---
+
 ## SQL Strengths and Why NoSQL Appears
 
 SQL offers structured schema, normalization (1NF–BCNF—avoid duplicate facts), ACID, strong consistency, and indexes (often B+ trees). Developers rely on DB for atomicity without hand-rolling consistency in app code.

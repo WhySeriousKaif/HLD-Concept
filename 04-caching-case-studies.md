@@ -54,7 +54,14 @@ Profile query: posts where creatorId = user OR recipientId = user. Single table,
 
 ### Data Size Estimation
 
-Use Pareto: ~1% of 2B DAU create content → ~20M creators. ~5 posts/day each → ~100M posts/day. ~500 bytes per post → ~50 GB/day. Over ~20 years → ~400 TB order of magnitude—cannot live on one DB machine. Sharding is mandatory.
+Use Pareto: ~1% of 2B DAU create content → ~20M creators. ~5 posts/day each → ~100M posts/day.
+
+**Row size (quiz pattern — text-only post, 280 char max):**
+- ❌ Exactly 280 bytes — ignores metadata (post_id, author_id, timestamps, visibility, counts).
+- ✅ **500 bytes to 1 KB per row** — ~280 bytes content + ~150–500 bytes metadata. Standard interview estimate.
+- ❌ 5–10 MB or 100 MB — absurd without images/video. Sanity check: text → bytes/KB, image → MB, video → 100 MB+.
+
+~500 bytes per post → ~50 GB/day. Over ~20 years → ~400 TB order of magnitude—cannot live on one DB machine. Sharding is mandatory.
 
 ### Sharding Key — UserId, Not PostId
 

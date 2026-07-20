@@ -68,7 +68,20 @@ Trie excels at prefix existence—not inherently at "top 10 by frequency." At 32
 
 Requirement is really prefix → top 10 list. That is key-value, not tree traversal. **HashMap / Redis:** key = prefix string, value = sorted top suggestions. Lookup O(1) after hash.
 
-Production: **Redis cluster** with **consistent hashing** on full prefix (not first char only)—uniform distribution, no hot-letter shard by construction, scales horizontally.
+Production: **Redis cluster** with **consistent hashing** on **prefix** (the string typed so far — e.g. `"why"`, not first char only, and **not** the final full search term like `"why is the sky blue"`). `hash("why")` → one cache node; read for `"why"` is a **single-node lookup** with **no read fan-out**.
+
+**Consistent hashing role:** decides which cache node **owns** a prefix key. When nodes are added/removed, only keys near that node move — not the entire keyspace.
+
+**Virtual nodes:** each physical server appears multiple times on the ring (A1, A2, A3…) so no one machine owns a huge arc. Reduces load imbalance between cache nodes.
+
+**What consistent hashing does NOT do:** guarantee **equal request count** per node. Keys are distributed **approximately** evenly; **hot prefixes** (e.g. `"iphone"`) can still overload one node. That is a hot-key problem, not a ring-routing problem.
+
+**Prefix vs full search term (quiz trap):** shard/cache key = **prefix** user is typing (`"ap"` → apple, application, apply). Sharding by **full search term** (`"apple"`, `"application"` as separate keys) breaks prefix lookup. Do not confuse "full prefix string" (correct) with "full completed search term" (wrong sharding key).
+
+**Fan-out — reads vs writes:**
+- **Read path (good design):** user types `"why"` → hash prefix → **one** Redis node. No fan-out to all shards.
+- **Write path:** one search may update multiple prefix keys (`"what"`, `"what i"`, `"what is"`) on **different** nodes — up to ~10 write targets per search; manageable with **batching** (see below).
+- **Bad design:** every suggestion read queries **all** shards — that is trie-style or broken sharding, not the intended Redis prefix-key design.
 
 **Fan-out writes:** prefix "what", "what i", "what is" may land on different Redis nodes—up to ~10 updates per search; manageable compared to 2M/sec write pressure from augmented Trie if not batched.
 
@@ -76,11 +89,32 @@ Production: **Redis cluster** with **consistent hashing** on full prefix (not fi
 
 2M reads/sec cannot be reduced—core product. **Latency > consistency** for counts → do not update Redis synchronously on every search.
 
+**SQL vs cache update cost (quiz insight):**
+- **SQL:** one search `"why is the sky blue"` → one `UPDATE` on one row (`count = count + 1`). Simple.
+- **Typeahead cache:** same search may require checking Top 10 ranking for **every prefix** on the path (`w`, `wh`, `why`, `why i`, `why is`, …). Each prefix has its own cached Top 10 list → many expensive cache writes.
+
+**Rule:** **Database = latest truth** (counts). **Cache = fast Top-K copy** (may be slightly stale). Cache does **not** auto-sync when SQL changes — a background job must refresh it.
+
 **Write batching:** accumulate counts in memory; flush every N seconds or M updates. Reduces Redis/DB writes dramatically. Trade-off: buffer loss on crash before flush—mitigated in production with Kafka/WAL before batching (mention in interview).
+
+**Threshold-based cache refresh:** do not refresh cache when count moves 1000 → 1001 (ranking unchanged). Refresh when count crosses a **significant factor** (e.g. ×1000 or large jump) when Top 10 order may actually change.
+
+**Significant popularity spike:** if `apple` jumps from 100 → 1M (e.g. Apple WWDC), recalculate Top 10 for **all affected prefixes** (`a`, `ap`, `app`, `appl`, `apple`).
+
+**Why not update cache on every search?** At 100M+ searches/day, immediate per-prefix cache rewrite = huge CPU and write load. Pattern also applies to leaderboards, trending feeds, recommendation scores.
 
 ### Trending / Time Decay
 
-Pure total frequency keeps "iPhone 7" above "iPhone 17" forever. Need **time-aware ranking**: decay old counts or use **EMA (Exponential Moving Average)**—recent searches weighted higher. Assignment often uses score = totalCount + recentCount × 10.
+Pure total frequency keeps "iPhone 7" above "iPhone 17" forever. Need **time-aware ranking**: recent searches must outweigh old ones.
+
+**Trending ≠ all-time popularity.** ChatGPT with 10M all-time searches should not permanently block today's ICC Final spike.
+
+**Approaches (all valid in interviews):**
+- **Weighted score:** `score = allTimeCount + recentWindowCount × weight` (assignment often uses `recentCount × 10`).
+- **Exponential decay / EMA:** recent events count more; old events fade automatically (Google Trends, YouTube, Reddit Hot style).
+- **Time buckets:** separate counts for last 5 min, 1 hour, 24 hours, all-time — answer "trending now" vs "popular forever".
+
+**Wrong approaches:** `allTimeCount` only (never detects trends). Permanent ×100 boost after 1 minute of trending (trending is temporary — World Cup dies next week).
 
 ---
 

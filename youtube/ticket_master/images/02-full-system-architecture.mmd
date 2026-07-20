@@ -1,0 +1,20 @@
+flowchart TB
+    U["Users"] --> GW["API Gateway"]
+
+    GW --> ES["Event Service"]
+    GW --> SS["Search Service"]
+    GW --> BS["Booking Service"]
+
+    SS --> EL[("Elasticsearch")]
+    BS --> RL[("Redis Lock — TTL")]
+
+    ES --> PG[("PostgreSQL")]
+    EL --> PG
+    RL --> PG
+
+    BS --> ST["Stripe"]
+    ST --> WH["Payment Webhook"]
+    WH --> BS
+
+    classDef store fill:#e8f0fe,stroke:#4285f4,color:#1a237e;
+    class PG,EL,RL store;

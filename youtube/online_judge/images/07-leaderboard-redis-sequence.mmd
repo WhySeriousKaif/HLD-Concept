@@ -1,0 +1,21 @@
+sequenceDiagram
+    participant EW as Execution Worker
+    participant R as Redis (Sorted Set)
+    participant SQL as SQL Database
+    participant U as User (browser)
+
+    Note over EW,R: On every ACCEPTED submission during a contest
+    EW->>R: ZADD leaderboard:{contestId} score userId
+    EW->>SQL: periodic backup write (async)
+
+    par Client polling
+        loop every ~5s (2s in final 30 min)
+            U->>R: GET /leaderboard/:contestId
+            R-->>U: ZREVRANGE top-K (rank, score)
+        end
+    and Rank lookup
+        U->>R: my rank?
+        R-->>U: ZREVRANK userId
+    end
+
+    Note over R,SQL: If Redis is lost, leaderboard is<br/>rebuilt from SQL submission history

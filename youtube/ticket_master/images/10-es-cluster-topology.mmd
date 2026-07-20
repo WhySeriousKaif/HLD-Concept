@@ -1,0 +1,18 @@
+flowchart TB
+    Q["Search query"] --> COORD["Coordinating node"]
+
+    COORD --> SH0["Shard 0 (primary)"]
+    COORD --> SH1["Shard 1 (primary)"]
+    COORD --> SH2["Shard 2 (primary)"]
+
+    SH0 --- SH0R["Shard 0 (replica)"]
+    SH1 --- SH1R["Shard 1 (replica)"]
+    SH2 --- SH2R["Shard 2 (replica)"]
+
+    SH0 --> AGG["Aggregate results<br/>from all shards"]
+    SH1 --> AGG
+    SH2 --> AGG
+    AGG --> RESP["Response"]
+
+    NOTE["Replicas serve reads + failover<br/>if a primary shard's node dies"]
+    SH0R -.-> NOTE

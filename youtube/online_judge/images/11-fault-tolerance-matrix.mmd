@@ -1,0 +1,28 @@
+flowchart TB
+    subgraph F1["Execution Worker dies mid-run"]
+        direction TB
+        F1A["No ack sent to Kafka"] --> F1B["Kafka redelivers to another worker"] --> F1C["No submission lost"]
+    end
+
+    subgraph F2["Docker container crashes"]
+        direction TB
+        F2A["Worker detects failure"] --> F2B["Submission returned to queue"] --> F2C["New container created, execution restarts"]
+    end
+
+    subgraph F3["SQL Database crashes"]
+        direction TB
+        F3A["Kafka keeps buffering events"] --> F3B["Workers keep executing"] --> F3C["Results written once SQL/replica recovers"]
+    end
+
+    subgraph F4["Kafka broker fails"]
+        direction TB
+        F4A["Messages replicated across brokers"] --> F4B["Another broker becomes leader"] --> F4C["Processing continues, no data loss"]
+    end
+
+    subgraph F5["Redis crashes"]
+        direction TB
+        F5A["Leaderboard cache lost"] --> F5B["Rebuilt from SQL submission history"] --> F5C["Brief staleness, no incorrect ranking"]
+    end
+
+    classDef ok fill:#e6f4ea,stroke:#188038,color:#0d652d;
+    class F1C,F2C,F3C,F4C,F5C ok;

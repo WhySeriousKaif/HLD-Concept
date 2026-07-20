@@ -16,6 +16,22 @@ Fixed schema preallocates space: CHAR(50) reserves 50 bytes even for "Ali". VARC
 
 **Buffer pool:** in-memory cache of pages/rows. Reads check buffer pool first (may see latest WAL-applied values). Eviction flushes dirty pages to disk before removal. Buffer pool is the DB's internal cache layer.
 
+### SQL UPDATE Flow (Quiz Pattern)
+
+When you run `UPDATE`, the database does **not** immediately overwrite bytes on disk:
+
+```text
+1. Find row/page     (PK, index, or scan)
+2. Check constraints (PK, FK, NOT NULL, CHECK, UNIQUE)
+3. Modify page       (in buffer pool — RAM)
+4. Write WAL         (durability log, sequential append)
+5. Flush to disk     (later, asynchronously)
+```
+
+**Quiz traps:**
+- ❌ "Always writes directly to disk immediately" — wrong; WAL + buffer pool defer disk I/O.
+- ✅ Find row, check constraints, modify in-memory page — all correct steps.
+
 ---
 
 ## Designing a Fast Key-Value Store — Building Blocks
@@ -31,6 +47,13 @@ When WAL/MemTable fills, sort entries by key and flush to disk as **SSTable (Sor
 Multiple SSTables accumulate (SSTable_0, SSTable_1, …). **Compaction** merges similarly sized SSTables (merge-sort analogy—merge equal-sized chunks, not huge+tiny). Duplicates resolve to latest value (e.g., apple:3 then apple:10 → apple:10).
 
 Together: WAL → MemTable → SSTables → compaction = **LSM Tree (Log Structured Merge Tree)**.
+
+**Why LSM is good for writes (quiz pattern):**
+- ✅ Converts **random writes → sequential writes** (WAL append + sorted SSTable flush).
+- ❌ Does **not** avoid disk writes entirely — MemTable flushes to SSTable on disk.
+- ❌ Does **not** skip/sample writes — every write is stored.
+- ❌ Does **not** use B+ Trees — that's InnoDB-style; LSM uses SSTables + sparse index + Bloom filter.
+- **Compaction purpose:** merge SSTables, remove overwritten values and tombstones — **not** replication, sharding, or SQL conversion.
 
 ---
 

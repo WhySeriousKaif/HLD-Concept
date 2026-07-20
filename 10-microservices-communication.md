@@ -68,6 +68,14 @@ Objects cannot cross network as Java/Python objects—they serialize to JSON (RE
 
 **gRPC (Google):** Protocol Buffers binary serialization instead of JSON—smaller, faster CPU—**Google Remote Procedure Call**. Diagram flow: User Object → JSON (REST) vs compact protobuf (gRPC)—optimization for inter-service performance at scale.
 
+**Quiz pattern — when to use what:**
+| Traffic | Choice | Why |
+|---------|--------|-----|
+| Internal microservices (high volume, structured) | **gRPC + Protobuf** | Binary, fast, strict schema, codegen stubs |
+| External/public APIs | **REST + JSON** | Universal, human-readable, browser-friendly |
+| Async events / decoupling | **Kafka / message queue** | Not for sync request-response |
+| Static assets to users | **CDN** | Not service-to-service communication |
+
 ---
 
 ## Connection to Messaging Case Study (Session 6 Overlap)

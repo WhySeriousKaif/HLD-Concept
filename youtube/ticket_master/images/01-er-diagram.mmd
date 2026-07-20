@@ -1,0 +1,34 @@
+erDiagram
+    VENUE ||--o{ EVENT : hosts
+    EVENT ||--o{ TICKET : contains
+    PERFORMER ||--o{ EVENT : performs
+
+    VENUE {
+        string venueId PK
+        string name
+        string address
+        json seatMap "physical layout, reused across events"
+    }
+
+    EVENT {
+        string eventId PK
+        string venueId FK
+        string performerId FK
+        string title
+        text description
+        datetime date
+    }
+
+    PERFORMER {
+        string performerId PK
+        string name
+    }
+
+    TICKET {
+        string ticketId PK
+        string eventId FK
+        string userId FK "set only when status=BOOKED"
+        string seatNo
+        decimal price
+        string status "AVAILABLE / RESERVED / BOOKED"
+    }

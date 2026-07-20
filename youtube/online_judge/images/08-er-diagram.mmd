@@ -1,0 +1,56 @@
+erDiagram
+    USER ||--o{ SUBMISSION : makes
+    PROBLEM ||--o{ SUBMISSION : "solved via"
+    CONTEST ||--o{ CONTEST_PROBLEMS : includes
+    PROBLEM ||--o{ CONTEST_PROBLEMS : "used in"
+    CONTEST ||--o{ SUBMISSION : "(optional) scoped to"
+    USER ||--o{ LEADERBOARD : "ranked in"
+    CONTEST ||--o{ LEADERBOARD : "for contest"
+
+    USER {
+        string userId PK
+        string name
+        string email
+        int rating
+        string country
+    }
+
+    PROBLEM {
+        string problemId PK
+        string title
+        string difficulty
+        text description
+        text constraints
+        string testCasesS3Url "large files in S3, not SQL"
+    }
+
+    SUBMISSION {
+        string submissionId PK
+        string userId FK
+        string problemId FK
+        string contestId FK "nullable — practice vs contest"
+        string language
+        string status "Pending/Running/Accepted/WA/TLE/MLE/RE/CompilationError"
+        int executionTimeMs
+        int memoryUsedKb
+        datetime submittedAt
+    }
+
+    CONTEST {
+        string contestId PK
+        datetime startTime
+        datetime endTime
+    }
+
+    CONTEST_PROBLEMS {
+        string contestId FK
+        string problemId FK
+    }
+
+    LEADERBOARD {
+        string contestId FK
+        string userId FK
+        int rank "usually Redis Sorted Set, not SQL"
+        int score
+        int solvedProblems
+    }

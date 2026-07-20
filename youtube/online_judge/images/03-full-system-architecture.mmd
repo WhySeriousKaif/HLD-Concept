@@ -1,0 +1,33 @@
+flowchart TB
+    U["User"] --> LB["Load Balancer"]
+    LB --> GW["API Gateway<br/>(auth, rate limiting, routing)"]
+
+    GW --> PS["Problem Service"]
+    GW --> SS["Submission Service"]
+    GW --> CS["Contest Service"]
+
+    PS --> SQL[("SQL Database")]
+    SS --> SQL
+    CS --> SQL
+
+    SS --> KQ["Kafka Queue"]
+    CS --> KQ
+
+    KQ --> EW["Execution Workers<br/>(autoscaled)"]
+    KQ --> AW["Analytics Workers"]
+
+    EW --> DOCK["Docker Sandbox<br/>(compile + run + compare)"]
+    DOCK --> S3[("S3 — hidden test cases,<br/>problem images")]
+    DOCK --> RS["Result Service"]
+
+    RS --> SQL
+    RS --> REDIS[("Redis — leaderboard<br/>Sorted Set + cache")]
+
+    AW --> SQL
+    KQ --> NS["Notification Service"]
+
+    REDIS --> GW
+    NS --> U
+
+    classDef store fill:#e8f0fe,stroke:#4285f4,color:#1a237e;
+    class SQL,REDIS,S3 store;

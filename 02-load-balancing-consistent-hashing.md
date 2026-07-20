@@ -40,7 +40,11 @@ If one physical server fails, all its traffic jumps to the next server on the ri
 
 Virtual nodes solve this by placing each physical server at multiple positions on the ring (Server A, Server A', Server A'', etc.) using the same hash function with different salts. When a server fails, its load spreads across many neighbors (20% here, 30% there) instead of 100% on one machine. Adding a server also pulls load from many peers rather than one, improving balance.
 
+**Important limitation:** virtual nodes improve balance but do **not** guarantee equal traffic per node. Consistent hashing distributes **keys** approximately evenly; **hot keys** (e.g. a viral prefix like `"iphone"` with 10M requests vs `"banana"` with 10) can still overload one node. That is a separate hot-key problem (replication, local cache, key splitting) — not solved by the ring alone.
+
 Production systems often use dozens of virtual nodes per physical server (commonly cited ranges like 32–64) for better load balancing, easier scaling, minimal migration, and fault tolerance. Cassandra and similar distributed databases rely heavily on consistent hashing.
+
+**Typeahead connection:** in a Redis cluster, consistent hashing maps each **prefix** (`"why"`) to one cache node. Reads do **not** fan out to all shards when the sharding key is the prefix. Goal: one hash lookup → one node.
 
 ---
 

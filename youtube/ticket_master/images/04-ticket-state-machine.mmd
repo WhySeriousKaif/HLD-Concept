@@ -1,0 +1,20 @@
+stateDiagram-v2
+    [*] --> AVAILABLE
+    AVAILABLE --> RESERVED: reserve (Redis SET NX EX)
+    RESERVED --> BOOKED: payment success (DB txn)
+    RESERVED --> AVAILABLE: TTL expires / payment fails
+
+    BOOKED --> [*]
+
+    note right of RESERVED
+        Lives in Redis, not PostgreSQL.
+        DB itself only ever sees
+        AVAILABLE -> BOOKED.
+    end note
+
+    note right of BOOKED
+        Normally terminal.
+        Refund / cancellation
+        (out of scope) would add
+        BOOKED -> AVAILABLE.
+    end note

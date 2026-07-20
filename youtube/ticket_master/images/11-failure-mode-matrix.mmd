@@ -1,0 +1,21 @@
+flowchart TB
+    subgraph F1["Elasticsearch crashes"]
+        direction TB
+        F1A["Search Service loses index"] --> F1B["Search unavailable / degraded"] --> F1C["Booking unaffected — uses PostgreSQL directly"]
+    end
+
+    subgraph F2["PostgreSQL crashes"]
+        direction TB
+        F2A["Source of truth unavailable"] --> F2B["Booking fails (503)"] --> F2C["Search may still work briefly on stale ES index"]
+    end
+
+    subgraph F3["Redis crashes"]
+        direction TB
+        F3A["Active reservation locks lost"] --> F3B["Affected users must re-reserve"] --> F3C["No double-booking — DB transaction is final arbiter"]
+    end
+
+    classDef ok fill:#e6f4ea,stroke:#188038,color:#0d652d;
+    classDef bad fill:#fce8e6,stroke:#d93025,color:#7f0000;
+    class F1C ok;
+    class F2B bad;
+    class F3C ok;

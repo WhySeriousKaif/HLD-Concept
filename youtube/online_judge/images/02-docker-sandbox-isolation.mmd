@@ -1,0 +1,18 @@
+flowchart TB
+    SUB["Submission code"] --> C
+
+    subgraph C["Docker Container — one per submission"]
+        direction TB
+        RO["Read-only filesystem<br/>(source mounted read-only)"]
+        TMP["/tmp scratch space<br/>(writable, deleted after run)"]
+        CG["cgroup limits<br/>CPU + Memory bounds<br/>(kill on exceed)"]
+        TO["Execution timeout<br/>~2-5s wall clock<br/>(kill on exceed)"]
+        NET["No network access<br/>(VPC Security Groups + NACLs)"]
+        SC["seccomp profile<br/>(blocks dangerous syscalls:<br/>fork bomb, file delete, ptrace)"]
+    end
+
+    C --> RESULT["Compile + Run + Result"]
+    RESULT --> DESTROY["Container destroyed<br/>(no state persists)"]
+
+    classDef guard fill:#fce8e6,stroke:#d93025,color:#7f0000;
+    class RO,TMP,CG,TO,NET,SC guard;

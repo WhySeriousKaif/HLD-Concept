@@ -1,0 +1,25 @@
+flowchart TB
+    subgraph DOCS["Documents"]
+        D1["Doc1: Taylor Swift Concert"]
+        D2["Doc2: Coldplay Live"]
+        D3["Doc3: IPL Final"]
+        D4["Doc4: Taylor Mumbai Show"]
+    end
+
+    DOCS --> TOK["Tokenizer<br/>(split + lowercase)"]
+
+    TOK --> POST["Posting lists (term → doc IDs)"]
+
+    subgraph POST["Inverted Index"]
+        T1["taylor → [Doc1, Doc4]"]
+        T2["swift → [Doc1]"]
+        T3["concert → [Doc1]"]
+        T4["coldplay → [Doc2]"]
+        T5["ipl → [Doc3]"]
+        T6["mumbai → [Doc4]"]
+    end
+
+    Q["Query: 'taylor mumbai'"] --> INT["Intersect posting lists:<br/>[Doc1,Doc4] ∩ [Doc4] = [Doc4]"]
+    T1 -.-> INT
+    T6 -.-> INT
+    INT --> R["Result: Doc4"]

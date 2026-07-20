@@ -1,0 +1,31 @@
+sequenceDiagram
+    participant U as User
+    participant GW as API Gateway
+    participant BS as Booking Service
+    participant R as Redis
+    participant ST as Stripe
+    participant BK as Bank / Card Network
+    participant DB as PostgreSQL
+
+    U->>GW: POST /booking/reserve (ticketId)
+    GW->>BS: forward (JWT verified)
+    BS->>R: SET lock:ticket:{id} userId NX EX 600
+    R-->>BS: OK (lock acquired)
+    BS-->>U: Reservation successful (10 min hold)
+
+    U->>ST: redirect to Stripe Checkout
+    ST->>BK: process payment
+    Note over ST,BK: asynchronous — can take 2-10s+
+
+    BK-->>ST: payment result
+    ST->>BS: POST /webhook/payment (signed)
+    BS->>BS: verify Stripe signature + idempotency key
+
+    alt payment succeeded
+        BS->>DB: transaction - lock row, set status BOOKED and userId, commit
+        DB-->>BS: committed
+        BS->>R: DELETE lock:ticket:{id}
+        BS-->>U: booking confirmed (email sent)
+    else payment failed
+        BS-->>U: reservation stays until TTL expiry
+    end

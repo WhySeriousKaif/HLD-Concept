@@ -1,0 +1,12 @@
+flowchart LR
+    A["Request received<br/>t = 0s"] --> B["Kafka queue wait<br/>~1.0s<br/>(worst case during contest)"]
+    B --> C["Docker container<br/>cold start<br/>~1.0s"]
+    C --> D["Compile<br/>(Java/C++)<br/>~1.0s"]
+    D --> E["Run hidden<br/>test cases<br/>~1.3s"]
+    E --> F["Compare output +<br/>write result to SQL<br/>~0.2s"]
+    F --> G["Response returned<br/>t = 4.5s"]
+
+    classDef budget fill:#e8f0fe,stroke:#4285f4,color:#1a237e;
+    classDef total fill:#fce8e6,stroke:#d93025,color:#7f0000;
+    class A,B,C,D,E,F budget;
+    class G total;

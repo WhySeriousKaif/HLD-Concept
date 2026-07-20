@@ -1,0 +1,24 @@
+flowchart TB
+    TC["Test case stored once<br/>as serialized JSON<br/>e.g. tree: [3,9,20,null,null,15,7]"]
+
+    TC --> J["Java harness<br/>deserialize → TreeNode"]
+    TC --> P["Python harness<br/>deserialize → TreeNode"]
+    TC --> C["C++ harness<br/>deserialize → TreeNode*"]
+    TC --> G["Go harness<br/>deserialize → *TreeNode"]
+
+    J --> J2["invoke Solution.maxDepth(root)"]
+    P --> P2["invoke Solution.maxDepth(root)"]
+    C --> C2["invoke Solution::maxDepth(root)"]
+    G --> G2["invoke maxDepth(root)"]
+
+    J2 --> J3["serialize result"]
+    P2 --> P3["serialize result"]
+    C2 --> C3["serialize result"]
+    G2 --> G3["serialize result"]
+
+    J3 --> CMP["Output Comparator"]
+    P3 --> CMP
+    C3 --> CMP
+    G3 --> CMP
+
+    CMP --> V["Accepted / Wrong Answer"]

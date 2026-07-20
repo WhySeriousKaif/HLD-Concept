@@ -1,0 +1,13 @@
+flowchart TB
+    U["User request"] --> Q{"Which layer?"}
+
+    Q -->|Static assets<br/>event images| CDN["CDN<br/>(long TTL, immutable content)"]
+    Q -->|Search results| RC["Redis — search cache<br/>(cache-aside, TTL 30-60s)"]
+    Q -->|Seat reservation hold| RL["Redis — distributed lock<br/>(SET NX EX, TTL 10 min)"]
+    Q -->|Booking / permanent data| PG[("PostgreSQL — source of truth<br/>no caching, always fresh")]
+
+    RC -.->|miss| ES[("Elasticsearch")]
+    RL -.->|on confirm| PG
+
+    classDef store fill:#e8f0fe,stroke:#4285f4,color:#1a237e;
+    class CDN,RC,RL,PG,ES store;
